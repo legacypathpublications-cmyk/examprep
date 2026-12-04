@@ -237,6 +237,10 @@ input.cell{width:130px} input.cell.wide{width:220px} input.cell.num{width:90px} 
 @media (max-width:640px){.kfigs,.ktwo{grid-template-columns:1fr}.kbody{padding:18px 16px}}
 .kfig.wide{max-width:100%;min-width:0}.kbody{min-width:0}.kfig .svgbox{overflow:hidden}.kfig img{display:block;width:100%;height:auto}
 .sechead{border-left:6px solid var(--c);padding:4px 0 4px 16px;margin-bottom:6px}.sechead h1{margin:4px 0}.sechead p{color:var(--muted);max-width:70ch;margin:4px 0 0}
+.btn.danger{background:var(--bad);border-color:var(--bad);color:#fff}.dash{padding:20px 22px;margin-top:8px}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:1px}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:12px 0 16px}.tiles div{padding:12px 14px;border:1px solid var(--rule);border-radius:8px}.tiles b{display:block;font:600 1.7rem var(--mono);font-variant-numeric:tabular-nums}
+.secbars{display:grid;gap:8px}.secbar{display:grid;grid-template-columns:minmax(0,320px) 1fr auto;gap:12px;align-items:center;text-decoration:none;color:var(--ink);padding:6px 4px;border-radius:6px}.secbar:hover{background:var(--soft)}.secbar .bar{margin:0}.secbar .num{font:500 .82rem var(--mono);color:var(--muted);white-space:nowrap}
+@media (max-width:700px){.tiles{grid-template-columns:repeat(2,1fr)}.secbar{grid-template-columns:1fr}}
 .facts{margin:6px 0;padding-left:18px;font-size:.92rem}
 h3.pr{display:flex;justify-content:space-between;gap:10px;font-size:1rem;margin-top:16px;align-items:baseline}
 h3.pr .ref{margin-left:6px}
@@ -248,7 +252,7 @@ h3.pr .ref{margin-left:6px}
 <header class="top"><div class="wrap">
   <a class="brand" href="#home"><small id="b-sub"></small><span id="b-title"></span></a>
   <nav class="main" aria-label="Main">
-    <a href="#home" data-v="home">Home</a><a href="#revise" data-v="revise">Revision</a><a href="#past" data-v="past">Past paper questions</a><a href="#style" data-v="style">Exam style questions</a>
+    <a href="#home" data-v="home">Home</a><a href="#revise" data-v="revise">Knowledge and revision</a><a href="#past" data-v="past">Past paper questions</a><a href="#style" data-v="style">Exam style questions</a>
   </nav>
 </div></header>
 <main class="wrap" id="app"></main>
@@ -260,7 +264,8 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 const nl = s => esc(s).replace(/\n/g, '<br>');
 const KEY = 'csexam-' + M.code + '-';
 const store = { get(k, d) { try { const v = localStorage.getItem(KEY + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
-                set(k, v) { try { localStorage.setItem(KEY + k, JSON.stringify(v)); } catch (e) {} } };
+                set(k, v) { try { localStorage.setItem(KEY + k, JSON.stringify(v)); } catch (e) {} },
+                clearAll() { try { Object.keys(localStorage).filter(k => k.startsWith(KEY)).forEach(k => localStorage.removeItem(k)); } catch (e) {} } };
 const col = q => '#' + D.cols[q.topic - 1];
 $('#b-sub').textContent = `${M.year} Computer Science  |  Cambridge ${M.spec}  |  ${M.code}`;
 $('#b-title').textContent = M.unit;
@@ -453,17 +458,28 @@ function setCard(s) {
    <div class="marks-strip">${D.topics.map((t, i) => { const m = qs.filter(q => q.topic === i + 1).reduce((a, q) => a + qMarks(q), 0); return m ? `<span class="chip" style="border-color:#${D.cols[i]}">${D.tl[i]}: ${m} marks</span>` : ''; }).join('')}</div>
    <div class="row" style="margin-top:6px"><a class="btn" href="#${s}">Practise questions</a><a class="btn ghost" href="#${s}-papers">Sit a timed paper</a><a href="#${s}-topics">Topics covered</a></div></section>`;
 }
+function stats(qs) {
+  const ans = qs.filter(q => answered(q, store.get('a' + q.n, null) || {})).length;
+  const scored = qs.map(q => { const s = store.get('s' + q.n, null), m = store.get('m' + q.n, null), v = s ?? m; return v == null ? null : v / qMarks(q); }).filter(v => v != null);
+  return { n: qs.length, answered: ans, marked: scored.length, avg: scored.length ? Math.round(100 * scored.reduce((x, y) => x + y, 0) / scored.length) : null };
+}
 function home() {
-  const done = Q.filter(q => store.get('m' + q.n, null) != null).length;
+  const all = stats(Q), papers = D.exams.filter(x => (store.get('exam-' + x.id, null) || {}).finished).length;
   $('#app').innerHTML = `<section class="hero1"><div class="eyebrow">${M.year} Computer Science  |  Cambridge ${M.spec}  |  ${M.code}</div><h1>${esc(M.unit)}</h1>
-    <p>Use <b>Revision</b> to read the knowledge for each sub-topic, then choose <b>past paper questions</b> or <b>exam style questions</b>. Type your answers in the boxes, get a computer mark with reasons from the mark scheme, then self-mark it yourself. Each section also has timed papers.</p></section>
-    <div class="sets">${setCard('past')}${setCard('style')}</div>
+    <p>Use <b>Knowledge and revision</b> to read the knowledge for each sub-topic, then practise <b>past paper questions</b> and <b>exam style questions</b>. Type your answers in the boxes, get a computer mark with reasons from the mark scheme, then self-mark it yourself.</p></section>
+    <section class="sheet dash" aria-label="Your progress"><div class="row" style="justify-content:space-between"><div><h2 style="margin:0">Your progress</h2><span class="muted">Saved on this device</span></div><button class="btn danger" id="reset">Reset the whole website</button></div><div id="resetc"></div>
+    <div class="tiles"><div><span class="eyebrow">Questions answered</span><b>${all.answered}/${all.n}</b></div><div><span class="eyebrow">Questions marked</span><b>${all.marked}/${all.n}</b></div>
+    <div><span class="eyebrow">Average score</span><b>${all.avg == null ? '–' : all.avg + '%'}</b></div><div><span class="eyebrow">Timed papers finished</span><b>${papers}</b></div></div>
+    <div class="secbars">${RV.slice().reverse().map(m => { const st = stats(Q.filter(q => q.topic === m.topic)); return `<a class="secbar" href="#rv-${m.id}"><span class="lab"><i class="dot" style="background:${mainCol(m)}"></i>${esc(m.name)}</span><span class="bar"><i style="width:${100 * st.marked / st.n}%;background:${mainCol(m)}"></i></span><span class="num">${st.marked}/${st.n} marked${st.avg == null ? '' : ' · ' + st.avg + '%'}</span></a>`; }).join('')}</div></section>
     ${reviseHomeHTML()}
-    <div class="sheet stat" style="margin-top:16px"><div class="row" style="justify-content:space-between"><span class="eyebrow">Your progress on this device</span><span class="mk">${done}/${Q.length} questions marked</span></div><div class="bar"><i style="width:${100 * done / Q.length}%"></i></div></div>
+    <h2 style="margin-top:28px">Exam questions</h2>
+    <div class="sets" style="margin-top:12px">${setCard('past')}${setCard('style')}</div>
     <h2 style="margin-top:30px">How it works</h2><div class="how">
-    <div class="sheet"><b>1. Answer</b>Read the question and its paper reference, then type your answer, fill in the boxes or tick the table. It saves on this device as you go.</div>
-    <div class="sheet"><b>2. Computer mark</b>Get a mark for every part with reasons, the mark scheme points you matched and what to add next.</div>
-    <div class="sheet"><b>3. Self-mark</b>Use the mark scheme to tick the points you earned. Then compare it with the model answer and the exam tip.</div></div>`;
+    <div class="sheet"><b>1. Revise</b>Read the knowledge page for a sub-topic, with its worked examples, tables and exam tip.</div>
+    <div class="sheet"><b>2. Answer</b>Type your answer, fill in the boxes or tick the table. It saves on this device as you go. You can clear a question and start it again.</div>
+    <div class="sheet"><b>3. Check</b>Get a computer mark with reasons, then self-mark with the mark scheme and compare with the model answer.</div></div>`;
+  $('#reset').addEventListener('click', () => { $('#resetc').innerHTML = `<div class="confirm"><b>Reset everything?</b> All your answers, marks and timed papers on this device will be deleted. This cannot be undone.<div class="row" style="margin-top:10px"><button class="btn danger" id="ry">Yes, reset everything</button><button class="btn ghost" id="rn">Cancel</button></div></div>`;
+    $('#ry').addEventListener('click', () => { store.clearAll(); EXAM = null; home(); window.scrollTo(0, 0); }); $('#rn').addEventListener('click', () => $('#resetc').innerHTML = ''); });
 }
 function section(s) {
   const qs = inSet(s);
@@ -493,7 +509,7 @@ function questionView(n) {
   <section class="sheet qpaper"><div class="qhead"><span class="qnum" style="color:${col(q)}">${qLabel(q)}  ${esc(q.title)}</span><span class="mk">(${qMarks(q)})</span></div>
   <p class="muted" style="margin:2px 0 4px">Suggested time: ${Math.round(qMarks(q) * M.mins)} minutes.</p>
   <div id="${id}-parts">${q.parts.map((p, i) => partHTML(q, p, i, id)).join('')}</div>
-  <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" id="${id}-mark">Mark my answer</button></div>
+  <div class="row" style="justify-content:space-between;margin-top:12px"><button class="btn ghost" id="${id}-clear">Clear my answer</button><button class="btn" id="${id}-mark">Mark my answer</button></div><div id="${id}-cc"></div>
   <div class="tabs" role="tablist"><button role="tab" aria-selected="true" data-tab="comp">Computer marking</button><button role="tab" aria-selected="false" data-tab="self">Self-mark</button><button role="tab" aria-selected="false" data-tab="ms">Mark scheme</button><button role="tab" aria-selected="false" data-tab="model">Model answer</button></div>
   <div class="panel" data-p="comp"><p class="muted">Write your answer, then select <b>Mark my answer</b>.</p></div>
   <div class="panel" data-p="self" hidden>${selfHTML(q, id)}</div><div class="panel" data-p="ms" hidden>${msHTML(q)}</div>
@@ -506,6 +522,8 @@ function questionView(n) {
   $(`#${id}-mark`).addEventListener('click', () => { const r = markQ(q, vals); store.set('m' + n, r.mark); document.querySelector('[data-p="comp"]').innerHTML = resultHTML(q, r); show('comp'); });
   $(`#${id}-reveal`).addEventListener('click', e => { e.target.hidden = true; $(`#${id}-model`).innerHTML = modelHTML(q); });
   wireSelf(document.querySelector('[data-p="self"]'), q, id, m => store.set('s' + n, m));
+  $(`#${id}-clear`).addEventListener('click', () => { $(`#${id}-cc`).innerHTML = `<div class="confirm"><b>Clear your answer and marks for this question?</b> This cannot be undone.<div class="row" style="margin-top:10px"><button class="btn danger" id="${id}-cy">Yes, clear and start again</button><button class="btn ghost" id="${id}-cn">Cancel</button></div></div>`;
+    $(`#${id}-cy`).addEventListener('click', () => { ['a', 'm', 's'].forEach(k => store.set(k + n, null)); questionView(n); }); $(`#${id}-cn`).addEventListener('click', () => $(`#${id}-cc`).innerHTML = ''); });
 }
 function navBtn(q, d) { const qs = inSet(q.set), i = qs.indexOf(q) + d; if (i < 0 || i >= qs.length) return '<span></span>'; const o = qs[i]; return `<a class="btn ghost" href="#q-${o.n}">${d < 0 ? '← ' : ''}${qLabel(o)} ${esc(o.title)}${d > 0 ? ' →' : ''}</a>`; }
 
