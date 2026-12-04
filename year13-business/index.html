@@ -538,7 +538,9 @@ const newest = arr => arr.slice().sort((a, b) => pdate(b.paper) - pdate(a.paper)
 function section(s) {
   const qs = qsOf(s); let list;
   if (s.set === 'past') list = s.u.topics.map((t, i) => { const g = newest(qs.filter(q => q.topic === i + 1)); const kp = KN.find(k => k.unit === s.u.id && k.topic === i + 1); return g.length ? `<section class="topic"><h3 class="gh"><i style="background:#${s.u.cols[i]}"></i>${esc(t)}${kp ? ` <a href="#rev-${s.u.id}-${i + 1}" style="font:600 .85rem var(--body);margin-left:8px">Revise this topic →</a>` : ''}</h3><div class="qlist">${g.map(qCard).join('')}</div></section>` : ''; }).reverse().join('');
-  else list = s.u.cases.slice().reverse().map(c => `<section class="topic"><h3 class="gh"><i style="background:${s.color}"></i>Case study: ${esc(c.name)} <span class="muted" style="font:500 .85rem var(--body)">(${esc(c.where)})</span></h3><div class="qlist">${qs.filter(q => q.case === c.id).map(qCard).join('')}</div></section>`).join('');
+  else { const ci = q => s.u.cases.findIndex(c => c.id === q.case);
+    list = s.u.topics.map((t, i) => { const g = qs.filter(q => q.topic === i + 1).sort((a, b) => ci(b) - ci(a) || a.n - b.n); const kp = KN.find(k => k.unit === s.u.id && k.topic === i + 1);
+      return g.length ? `<section class="topic"><h3 class="gh"><i style="background:#${s.u.cols[i]}"></i>${esc(t)}${kp ? ` <a href="#rev-${s.u.id}-${i + 1}" style="font:600 .85rem var(--body);margin-left:8px">Revise this topic →</a>` : ''}</h3><div class="qlist">${g.map(qCard).join('')}</div></section>` : ''; }).reverse().join(''); }
   $('#app').innerHTML = secHead(s, 'q') + list;
 }
 function topicsView(s) {
@@ -548,7 +550,7 @@ function topicsView(s) {
 }
 function qCard(q) {
   const sm = store.get('s' + q.n, null) ?? store.get('m' + q.n, null);
-  return `<a class="sheet qcard" style="--tc:${col(q)}" href="#q-${q.n}"><div class="meta"><span>${qLabel(q)}  |  ${q.set === 'past' ? esc(q.paper) + ' Q' + esc(q.qn) : 'Exam style'}</span><span>${q.marks} marks</span></div><b>${esc(q.biz)}</b><span class="stem">${esc(q.stem.length > 150 ? q.stem.slice(0, 150) + '…' : q.stem)}</span><div class="meta"><span>${cmd(q)}  |  ${esc((q.sub || []).map(k => subName(unitOf(q), k))[0] || '')}</span>${sm != null ? `<span class="state">Mark ${sm}/${q.marks}</span>` : (store.get('a' + q.n, '') || '').trim() ? '<span class="state">Answered</span>' : ''}</div></a>`;
+  return `<a class="sheet qcard" style="--tc:${col(q)}" href="#q-${q.n}"><div class="meta"><span>${qLabel(q)}  |  ${q.set === 'past' ? esc(q.paper) + ' Q' + esc(q.qn) : 'Exam style: ' + esc((unitOf(q).cases.find(c => c.id === q.case) || {}).name || q.biz) + ' case study'}</span><span>${q.marks} marks</span></div><b>${esc(q.biz)}</b><span class="stem">${esc(q.stem.length > 150 ? q.stem.slice(0, 150) + '…' : q.stem)}</span><div class="meta"><span>${cmd(q)}  |  ${esc((q.sub || []).map(k => subName(unitOf(q), k))[0] || '')}</span>${sm != null ? `<span class="state">Mark ${sm}/${q.marks}</span>` : (store.get('a' + q.n, '') || '').trim() ? '<span class="state">Answered</span>' : ''}</div></a>`;
 }
 function tipHTML(q) { return q.tip ? `<div class="tip"><b>Examiner tip</b>${esc(q.tip)}</div>` : ''; }
 function printQ(q) {
